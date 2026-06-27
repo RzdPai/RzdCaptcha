@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>安全验证</title>
+    <style>
+        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f0f2f5; }
+        .container { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center; max-width: 90%; }
+        h2 { color: #333; margin-bottom: 10px; }
+        .sub-title { color: #666; font-size: 0.9rem; margin-bottom: 20px; }
+        .captcha-img { max-width: 100%; border: 1px solid #eee; border-radius: 8px; margin-bottom: 20px; background: #eaeaea; cursor: pointer; }
+        .input-group { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+        input { padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; width: 150px; text-align: center; letter-spacing: 4px; }
+        button { padding: 10px 20px; font-size: 16px; border: none; border-radius: 6px; background: #007bff; color: white; cursor: pointer; transition: background 0.3s; }
+        button:hover { background: #0056b3; }
+        .message { margin-top: 15px; font-weight: bold; min-height: 20px; }
+        .success { color: green; }
+        .error { color: red; }
+        .footer { margin-top: 20px; font-size: 0.8rem; color: #999; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>安全验证</h2>
+        <div class="sub-title">从人的视角出发</div>
+        <div id="loading">加载题目中...</div>
+        <img id="captchaImage" class="captcha-img" style="display:none;" alt="验证码" onclick="loadCaptcha()" title="点击刷新">
+        <div class="input-group">
+            <input type="text" id="captchaInput" maxlength="4" placeholder="输入4位数字">
+            <button id="submitBtn" onclick="submitCaptcha()">提交</button>
+        </div>
+        <div id="message" class="message"></div>
+        <div class="footer">不用担心，色盲看到的答案也是对的</div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3000';
+        let currentCaptchaId = null;
+
+        async function loadCaptcha() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('captchaImage').style.display = 'none';
+            document.getElementById('message').innerText = '';
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/challenge`);
+                const data = await response.json();
+                
+                if (data.image) {
+                    currentCaptchaId = data.captchaId;
+                    document.getElementById('loading').style.display = 'none';
+                    const img = document.getElementById('captchaImage');
+                    img.src = data.image;
+                    img.style.display = 'block';
+                    document.getElementById('captchaInput').value = '';
+                }
+            } catch (error) {
+                document.getElementById('message').innerText = '加载失败，请检查后端。';
+                document.getElementById('message').className = 'message error';
+            }
+        }
+
+        async function submitCaptcha() {
+            const input = document.getElementById('captchaInput').value;
+            const messageEl = document.getElementById('message');
+            
+            if (!input) {
+                messageEl.innerText = '请输入数字';
+                messageEl.className = 'message error';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/verify`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ input, captchaId: currentCaptchaId })
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    messageEl.innerText = data.message;
+                    messageEl.className = 'message success';
+                } else {
+                    messageEl.innerText = data.message;
+                    messageEl.className = 'message error';
+                }
+                setTimeout(() => loadCaptcha(), 1000);
+                
+            } catch (error) {
+                messageEl.innerText = '验证请求失败';
+                messageEl.className = 'message error';
+                setTimeout(() => loadCaptcha(), 1000);
+            }
+        }
+
+        loadCaptcha();
+    </script>
+</body>
+</html>
